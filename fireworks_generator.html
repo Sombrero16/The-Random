@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Fireworks Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #020205; font-family: 'Inter', sans-serif; }
+        canvas { display: block; }
+        
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            cursor: pointer;
+            margin-top: -6px;
+            box-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+        
+        /* Scrollbar for controls */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(0,0,0,0.1);
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.2);
+            border-radius: 3px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(255,255,255,0.4);
+        }
+
+        .glass-panel {
+            background: rgba(20, 20, 30, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Canvas Container -->
+    <canvas id="canvas"></canvas>
+
+    <!-- UI Overlay -->
+    <div class="absolute top-0 left-0 w-full h-full pointer-events-none flex flex-col md:flex-row">
+        
+        <!-- Control Panel -->
+        <div class="pointer-events-auto w-full md:w-80 h-auto md:h-full glass-panel text-white p-6 flex flex-col custom-scroll overflow-y-auto transition-transform duration-300 transform" id="controlPanel">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-pink-500 to-violet-500">PyroBuilder</h1>
+                <button id="toggleAuto" class="text-xs bg-white/10 hover:bg-white/20 px-3 py-1 rounded-full transition">Auto: OFF</button>
+            </div>
+
+            <!-- Settings -->
+            <div class="space-y-6 flex-grow">
+                
+                <!-- Color Config -->
+                <div class="space-y-2">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-gray-400">Hue (Color)</label>
+                    <div class="flex gap-2 items-center">
+                        <input type="range" id="hue" min="0" max="360" value="180" class="flex-grow">
+                        <div class="w-6 h-6 rounded-full border border-white/20" id="huePreview" style="background-color: hsl(180, 100%, 50%)"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-gray-400">
+                        <span>Randomize Color</span>
+                        <input type="checkbox" id="randomColor" class="w-4 h-4 accent-pink-500 cursor-pointer" checked>
+                    </div>
+                </div>
+
+                <!-- Physics Config -->
+                <div class="space-y-4 border-t border-white/10 pt-4">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-gray-400">Particle Physics</label>
+                    
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span>Particle Count</span> <span id="val-count">100</span></div>
+                        <input type="range" id="particleCount" min="20" max="400" value="100">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span>Explosion Power</span> <span id="val-speed">5</span></div>
+                        <input type="range" id="speed" min="1" max="15" step="0.5" value="5">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span>Drag (Friction)</span> <span id="val-friction">0.96</span></div>
+                        <input type="range" id="friction" min="0.85" max="0.99" step="0.005" value="0.96">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span>Gravity</span> <span id="val-gravity">1.5</span></div>
+                        <input type="range" id="gravity" min="0.2" max="3" step="0.1" value="1.5">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-xs mb-1"><span>Decay (Fade Speed)</span> <span id="val-decay">0.015</span></div>
+                        <input type="range" id="decay" min="0.005" max="0.05" step="0.001" value="0.015">
+                    </div>
+                </div>
+
+                <!-- Advanced Toggles -->
+                <div class="space-y-3 border-t border-white/10 pt-4">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-gray-400">Effect Type</label>
+                    <div class="flex gap-2">
+                        <button class="effect-btn flex-1 py-2 bg-white/10 text-xs rounded border border-transparent hover:bg-white/20 focus:border-pink-500 active-type" data-type="normal">Sphere</button>
+                        <button class="effect-btn flex-1 py-2 bg-white/5 text-xs rounded border border-transparent hover:bg-white/10 focus:border-pink-500" data-type="ring">Ring</button>
+                        <button class="effect-btn flex-1 py-2 bg-white/5 text-xs rounded border border-transparent hover:bg-white/10 focus:border-pink-500" data-type="heart">Heart</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <div class="mt-6 pt-4 border-t border-white/10">
+                <button id="launchBtn" class="w-full py-3 bg-gradient-to-r from-pink-600 to-violet-600 rounded-lg font-bold shadow-lg shadow-pink-500/20 hover:shadow-pink-500/40 hover:scale-[1.02] transition transform active:scale-95">
+                    Launch Firework
+                </button>
+                <p class="text-center text-xs text-gray-500 mt-3">Or click anywhere on screen</p>
+            </div>
+        </div>
+
+        <!-- Instructions / Overlay Text -->
+        <div class="flex-grow relative hidden md:block">
+            <div class="absolute bottom-8 right-8 text-right pointer-events-none select-none opacity-50">
+                <p class="text-6xl font-bold text-white/10">PYRO</p>
+                <p class="text-sm text-gray-400">v1.0.0 Generator</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Canvas Setup ---
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // --- State & Config ---
+        const config = {
+            hue: 180,
+            randomColor: true,
+            particleCount: 100,
+            speed: 5,
+            friction: 0.96,
+            gravity: 1.5,
+            decay: 0.015,
+            type: 'normal', // normal, ring, heart
+            auto: false
+        };
+
+        // UI Elements
+        const els = {
+            hue: document.getElementById('hue'),
+            huePreview: document.getElementById('huePreview'),
+            randomColor: document.getElementById('randomColor'),
+            count: document.getElementById('particleCount'),
+            speed: document.getElementById('speed'),
+            friction: document.getElementById('friction'),
+            gravity: document.getElementById('gravity'),
+            decay: document.getElementById('decay'),
+            launchBtn: document.getElementById('launchBtn'),
+            toggleAuto: document.getElementById('toggleAuto'),
+            effectBtns: document.querySelectorAll('.effect-btn'),
+            valCount: document.getElementById('val-count'),
+            valSpeed: document.getElementById('val-speed'),
+            valFriction: document.getElementById('val-friction'),
+            valGravity: document.getElementById('val-gravity'),
+            valDecay: document.getElementById('val-decay')
+        };
+
+        // --- Event Listeners for UI ---
+        function updateConfig() {
+            config.hue = parseInt(els.hue.value);
+            config.randomColor = els.randomColor.checked;
+            config.particleCount = parseInt(els.count.value);
+            config.speed = parseFloat(els.speed.value);
+            config.friction = parseFloat(els.friction.value);
+            config.gravity = parseFloat(els.gravity.value);
+            config.decay = parseFloat(els.decay.value);
+
+            // Visual Updates
+            els.huePreview.style.backgroundColor = `hsl(${config.hue}, 100%, 50%)`;
+            if(config.randomColor) {
+                els.huePreview.style.background = 'linear-gradient(to right, red, orange, yellow, green, blue, indigo, violet)';
+            }
+            
+            els.valCount.textContent = config.particleCount;
+            els.valSpeed.textContent = config.speed;
+            els.valFriction.textContent = config.friction;
+            els.valGravity.textContent = config.gravity;
+            els.valDecay.textContent = config.decay;
+        }
+
+        [els.hue, els.randomColor, els.count, els.speed, els.friction, els.gravity, els.decay].forEach(el => {
+            el.addEventListener('input', updateConfig);
+        });
+
+        els.effectBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                els.effectBtns.forEach(b => {
+                    b.classList.remove('bg-white/10', 'active-type');
+                    b.classList.add('bg-white/5');
+                });
+                btn.classList.remove('bg-white/5');
+                btn.classList.add('bg-white/10', 'active-type');
+                config.type = btn.dataset.type;
+            });
+        });
+
+        els.launchBtn.addEventListener('click', () => {
+            launchFirework();
+        });
+
+        // Auto Mode
+        let autoInterval;
+        els.toggleAuto.addEventListener('click', () => {
+            config.auto = !config.auto;
+            if (config.auto) {
+                els.toggleAuto.textContent = "Auto: ON";
+                els.toggleAuto.classList.add('bg-pink-600', 'text-white');
+                els.toggleAuto.classList.remove('bg-white/10');
+                
+                autoInterval = setInterval(() => {
+                    launchFirework(true); // true = isAuto
+                }, 800);
+            } else {
+                els.toggleAuto.textContent = "Auto: OFF";
+                els.toggleAuto.classList.remove('bg-pink-600', 'text-white');
+                els.toggleAuto.classList.add('bg-white/10');
+                clearInterval(autoInterval);
+            }
+        });
+
+        canvas.addEventListener('click', (e) => {
+            // Don't launch if clicking the control panel (though pointer-events handles most of this)
+            createParticles(e.clientX, e.clientY);
+        });
+        
+        // Touch support
+        canvas.addEventListener('touchstart', (e) => {
+             e.preventDefault();
+             createParticles(e.touches[0].clientX, e.touches[0].clientY);
+        });
+
+        // --- Physics Engine ---
+
+        const particles = [];
+        const rockets = [];
+
+        class Rocket {
+            constructor(x, y, targetX, targetY, hue) {
+                this.x = x;
+                this.y = y;
+                this.targetX = targetX;
+                this.targetY = targetY;
+                this.hue = hue;
+                
+                // Calculate distance and angle
+                const dx = targetX - x;
+                const dy = targetY - y;
+                this.distance = Math.sqrt(dx * dx + dy * dy);
+                this.angle = Math.atan2(dy, dx);
+                
+                this.speed = 12; // Rocket speed
+                this.acceleration = 1.02; 
+                this.brightness = 50 + Math.random() * 20;
+                this.targetRadius = 2; // Hitbox size
+                
+                // Init with starting position to prevent draw errors
+                this.coordinateHistory = [[this.x, this.y]]; 
+            }
+
+            update(index) {
+                // Trail
+                this.coordinateHistory.push([this.x, this.y]);
+                if(this.coordinateHistory.length > 4) this.coordinateHistory.shift();
+
+                // Move
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+
+                // Check distance to target
+                const dx = this.targetX - this.x;
+                const dy = this.targetY - this.y;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if(dist < this.speed) {
+                    // Reached target
+                    createParticles(this.targetX, this.targetY, this.hue);
+                    rockets.splice(index, 1);
+                }
+            }
+
+            draw() {
+                // Safety check for empty history
+                if(this.coordinateHistory.length === 0) return;
+
+                ctx.beginPath();
+                ctx.moveTo(this.coordinateHistory[0][0], this.coordinateHistory[0][1]);
+                for(let i=1; i<this.coordinateHistory.length; i++) {
+                    ctx.lineTo(this.coordinateHistory[i][0], this.coordinateHistory[i][1]);
+                }
+                ctx.strokeStyle = `hsl(${this.hue}, 100%, 50%)`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, hue, speed, friction, gravity, decay, type) {
+                this.x = x;
+                this.y = y;
+                this.hue = hue;
+                this.alpha = 1;
+                this.decay = decay;
+                
+                // Shape logic
+                if (type === 'heart') {
+                    // Heart calculation modification for initial velocity
+                    const angle = Math.random() * Math.PI * 2;
+                    // A crude parametric approximation for spreading into a heart shape
+                    // Actually simpler to just explode and use math for velocity distribution?
+                    // Let's try the velocity distribution method for 'heart'
+                    // t from 0 to 2PI
+                    const t = Math.random() * Math.PI * 2;
+                    const r = speed * (Math.random() * 0.5 + 0.5); // slight variation in size
+                    
+                    // Heart formula: 16sin^3(t), 13cos(t) - 5cos(2t) - 2cos(3t) - cos(4t)
+                    // We normalize it to act as velocity vector
+                    const vx = 16 * Math.pow(Math.sin(t), 3);
+                    const vy = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+                    
+                    // Scale down
+                    this.vx = (vx / 16) * speed;
+                    this.vy = (vy / 16) * speed; 
+
+                } else if (type === 'ring') {
+                    const angle = Math.random() * Math.PI * 2;
+                    this.vx = Math.cos(angle) * speed;
+                    this.vy = Math.sin(angle) * speed;
+                } else {
+                    // Normal sphere
+                    const angle = Math.random() * Math.PI * 2;
+                    const v = Math.random() * speed;
+                    this.vx = Math.cos(angle) * v;
+                    this.vy = Math.sin(angle) * v;
+                }
+
+                this.gravity = gravity; // Custom gravity per launch
+                this.friction = friction;
+                this.history = [];
+                this.brightness = Math.random() * 30 + 50;
+            }
+
+            update(index) {
+                this.history.push([this.x, this.y]);
+                if(this.history.length > 4) this.history.shift();
+
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+                this.vy += (this.gravity * 0.05); // Scale UI gravity to pixels
+
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= this.decay;
+
+                if(this.alpha <= this.decay) {
+                    particles.splice(index, 1);
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                if(this.history.length > 0) {
+                    ctx.moveTo(this.history[0][0], this.history[0][1]);
+                    for(let i=1; i<this.history.length; i++) {
+                        ctx.lineTo(this.history[i][0], this.history[i][1]);
+                    }
+                } else {
+                    ctx.moveTo(this.x, this.y);
+                    ctx.lineTo(this.x + this.vx, this.y + this.vy);
+                }
+                
+                ctx.strokeStyle = `hsla(${this.hue}, 100%, ${this.brightness}%, ${this.alpha})`;
+                ctx.stroke();
+            }
+        }
+
+        // --- Logic Controllers ---
+
+        function launchFirework(isAuto = false) {
+            const startX = width / 2;
+            const startY = height;
+            
+            // Randomize destination slightly for auto mode, else center-ish
+            let targetX, targetY;
+
+            if (isAuto) {
+                targetX = Math.random() * (width * 0.8) + (width * 0.1);
+                targetY = Math.random() * (height * 0.5) + (height * 0.1);
+            } else {
+                // Manual launch aims for center-ish usually, but let's add variation
+                targetX = width / 2 + (Math.random() * 200 - 100);
+                targetY = height / 3 + (Math.random() * 100 - 50);
+            }
+
+            const hue = config.randomColor ? Math.floor(Math.random() * 360) : config.hue;
+            
+            rockets.push(new Rocket(startX, startY, targetX, targetY, hue));
+        }
+
+        function createParticles(x, y, overrideHue) {
+            const count = config.particleCount;
+            const hue = overrideHue || (config.randomColor ? Math.floor(Math.random() * 360) : config.hue);
+            
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(
+                    x, 
+                    y, 
+                    hue, 
+                    config.speed, 
+                    config.friction, 
+                    config.gravity, 
+                    config.decay,
+                    config.type
+                ));
+            }
+
+            // Flash effect
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.fillRect(0, 0, width, height);
+        }
+
+        // --- Animation Loop ---
+
+        function loop() {
+            requestAnimationFrame(loop);
+
+            // Create trails by filling with semi-transparent background
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'; // The higher the alpha, the shorter the trail
+            ctx.fillRect(0, 0, width, height);
+            
+            ctx.globalCompositeOperation = 'lighter';
+
+            // Draw Rockets
+            let i = rockets.length;
+            while(i--) {
+                rockets[i].draw();
+                rockets[i].update(i);
+            }
+
+            // Draw Particles
+            let j = particles.length;
+            while(j--) {
+                particles[j].draw();
+                particles[j].update(j);
+            }
+        }
+
+        // Init
+        updateConfig();
+        loop();
+
+    </script>
+</body>
+</html>
